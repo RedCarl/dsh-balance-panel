@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "余额与用量",
-    "description": "在左侧栏显示余额与 DeepSeek 峰谷定价，跟随模型/会话切换；支持服务状态、按年月日时统计 Token 用量并显示柱状图。"
+    "description": "在左侧栏显示余额、DeepSeek 峰谷定价、MiniMax M Plan 额度、服务状态和 Token 统计。"
   }
 }

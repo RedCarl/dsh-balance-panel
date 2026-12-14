@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Balance & Usage",
-    "description": "Shows balance and DeepSeek peak pricing in the left sidebar, follows model and session switches, and adds service status plus year/month/day/hour token charts."
+    "description": "Shows balance, DeepSeek peak pricing, MiniMax M Plan quotas, service status, and token charts in the left sidebar."
   }
 }

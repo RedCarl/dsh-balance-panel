@@ -79,6 +79,16 @@ const ADAPTERS = [
     query: 'opencode',
   },
   {
+    id: 'minimax',
+    providerIds: ['minimax', 'minimax-cn', 'minimax-official', 'minimax-chat', 'minimaxai'],
+    settingsNs: 'llm-pi-ai',
+    keyEnv: 'MINIMAX_API_KEY',
+    altKeyEnv: 'MINIMAX_SUBSCRIPTION_KEY',
+    base: 'https://api.minimax.cn/v1',
+    modelHint: 'MiniMax-M4',
+    query: 'minimax-plan',
+  },
+  {
     id: 'moonshot',
     providerIds: ['moonshot', 'kimi', 'moonshot-ai'],
     keyEnv: 'MOONSHOT_API_KEY',
@@ -319,6 +329,41 @@ function parseOpencodeUsage(body) {
   return { usage: windows };
 }
 
+/** Parse a percent value such as "8%" or 8. */
+function percentValue(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  const match = String(value ?? '').match(/-?\d+(?:\.\d+)?/);
+  return match === null ? undefined : Number(match[0]);
+}
+
+/** Parse MiniMax M Plan's 5-hour and weekly quota reply. */
+function parseMinimaxPlan(body) {
+  const data = body?.data ?? body;
+  const rows = data?.model_remains ?? body?.model_remains;
+  if (!Array.isArray(rows) || rows.length === 0) return undefined;
+  const row =
+    rows.find((item) => item !== null && typeof item === 'object' && item.model_name === 'general') ??
+    rows[0];
+  if (row === null || typeof row !== 'object') return undefined;
+  const windows = {};
+  const add = (name, usedRaw, statusRaw, endRaw) => {
+    const status = Number(statusRaw);
+    if (status === 3) return;
+    const used = percentValue(usedRaw);
+    if (used === undefined || !Number.isFinite(used)) return;
+    const end = Number(endRaw);
+    windows[name] = {
+      percent: Math.max(0, Math.min(100, used)),
+      status: status === 2 ? 'exhausted' : status === 1 ? 'ok' : 'unknown',
+      resetsAt: Number.isFinite(end) && end > 0 ? new Date(end).toISOString() : undefined,
+    };
+  };
+  add('rolling', row.current_interval_used_percent, row.current_interval_status, row.end_time);
+  add('weekly', row.current_weekly_used_percent, row.current_weekly_status, row.weekly_end_time);
+  if (Object.keys(windows).length === 0) return undefined;
+  return { usage: windows };
+}
+
 /** Parse a New API gateway's subscription reply. */
 function parseNewApiLimit(body) {
   const data = body?.data ?? body;
@@ -345,6 +390,7 @@ function queryForBase(baseURL, providerId) {
   const id = String(providerId ?? '').toLowerCase();
   if (lower.includes('api.deepseek.com') || id.includes('deepseek')) return 'deepseek';
   if (lower.includes('opencode.ai') || id.includes('opencode')) return 'opencode';
+  if (lower.includes('minimax')) return 'minimax-plan';
   if (lower.includes('moonshot') || id.includes('moonshot') || id.includes('kimi')) return 'moonshot';
   if (lower.includes('bigmodel') || id.includes('zhipu') || id.includes('glm')) return 'zhipu';
   if (lower.includes('openrouter')) return 'openrouter';
@@ -413,6 +459,34 @@ async function queryProvider(adapter, options) {
         return { ok: false, error: `HTTP ${response.status}`, endpoint: url, kind: 'usage' };
       }
       return { ok: true, endpoint: url, kind: 'usage', ...parsed };
+    }
+    if (kind === 'minimax-plan') {
+      const origin = originOf(baseURL) || 'https://api.minimax.cn';
+      const paths = ['/backend/account/token_plan/remains_percent', '/v1/token_plan/remains'];
+      let lastError = 'M Plan usage is unavailable';
+      for (const path of paths) {
+        const url = `${origin}${path}`;
+        const response = await fetchJson(url, headers, timeoutMs, signal);
+        const base = response.body?.base_resp ?? response.body?.data?.base_resp;
+        if (!response.ok) {
+          lastError = `HTTP ${response.status}`;
+          if (response.status === 404 || response.status === 405) continue;
+          return { ok: false, error: lastError, endpoint: url, kind: 'usage' };
+        }
+        if (base !== undefined && Number(base.status_code) !== 0) {
+          lastError =
+            typeof base.status_msg === 'string' && base.status_msg !== ''
+              ? base.status_msg
+              : `MiniMax API ${base.status_code}`;
+          return { ok: false, error: lastError, endpoint: url, kind: 'usage' };
+        }
+        const parsed = parseMinimaxPlan(response.body);
+        if (parsed !== undefined) {
+          return { ok: true, endpoint: url, kind: 'usage', ...parsed };
+        }
+        lastError = 'unrecognized M Plan payload';
+      }
+      return { ok: false, error: lastError, kind: 'usage' };
     }
     if (kind === 'newapi') {
       const origin = originOf(baseURL);
@@ -491,7 +565,7 @@ async function queryProvider(adapter, options) {
     return {
       ok: false,
       error: error instanceof Error ? error.message : String(error),
-      kind: kind === 'opencode' ? 'usage' : 'balance',
+      kind: kind === 'opencode' || kind === 'minimax-plan' ? 'usage' : 'balance',
     };
   }
 }
@@ -766,6 +840,10 @@ export function apply(ctx, config) {
     const deepseek = settingsValue('llm-deepseek');
     if (deepseek !== null && typeof deepseek === 'object' && deepseek.apiKeyEnv !== undefined) {
       if (!map.has('deepseek-official')) map.set('deepseek-official', deepseek);
+    }
+    const minimax = settingsValue('llm-minimax');
+    if (minimax !== null && typeof minimax === 'object' && minimax.apiKeyEnv !== undefined) {
+      if (!map.has('minimax')) map.set('minimax', minimax);
     }
     return map;
   };
@@ -1488,7 +1566,12 @@ export function apply(ctx, config) {
       );
       sources.push({
         id: adapter.id,
-        kind: result.ok ? result.kind : adapter.query === 'opencode' ? 'usage' : 'balance',
+        kind:
+          result.ok
+            ? result.kind
+            : adapter.query === 'opencode' || adapter.query === 'minimax-plan'
+              ? 'usage'
+              : 'balance',
         label: providerName(adapter.providerIds[0]) || adapter.id,
         provider: adapter.providerIds[0],
         providers: adapter.providerIds,
@@ -1541,7 +1624,7 @@ export function apply(ctx, config) {
       const models = await modelsFor(providerId, model);
       sources.push({
         id: `provider:${providerId}`,
-        kind: result.ok ? result.kind : 'balance',
+        kind: result.kind ?? 'balance',
         label:
           (typeof profile.displayName === 'string' && profile.displayName !== ''
             ? profile.displayName

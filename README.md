@@ -5,6 +5,7 @@
 
 - **登录账号**：DeepSeek 账号的充值余额与赠金余额（未登录时不显示）。
 - **OpenCode Go 套餐**：5 小时 / 本周 / 本月三档用量与重置时间。
+- **MiniMax M Plan**：订阅 Key 查询 5 小时 / 周额度使用百分比与重置时间；Scale 仅显示周额度。
 - **DeepSeek / Moonshot / 智谱 / OpenRouter**：配置了对应环境变量或凭据后自动出现；未配置凭据的来源直接省略，不会显示 `missing credential` 行。
 - **设置 → 模型里添加的自定义 API**：带 `baseURL` 的 OpenAI 兼容网关按 New API 的
   `/dashboard/billing/subscription` + `/dashboard/billing/usage` 计算余额。
@@ -23,6 +24,26 @@ dsh plugin --profile web add @local/dsh-balance-panel@latest
 profile 需要认识 `@local` scope（`dsh-registry enable --profile web` 会写入
 `@local:registry=https://npm.carljoy.cn/`）。也可以直接在
 [npm.carljoy.cn](https://npm.carljoy.cn/) 的 Web 界面下载 tgz 离线安装。
+
+## MiniMax M Plan
+
+配置 MiniMax 的订阅 Key（`MINIMAX_API_KEY`，或设置 → 模型里对应 provider 的
+`apiKeyEnv`）后，插件会调用：
+
+```text
+https://api.minimax.cn/backend/account/token_plan/remains_percent
+```
+
+显示 MiniMax M Plan 的：
+
+- 5 小时窗口已用百分比和重置时间；
+- 周窗口已用百分比和重置时间；
+- 侧栏主数字显示当前最紧的窗口剩余额度（例如周额度剩余 81%）；
+- Scale 档位只有周额度，5 小时窗口会自动省略。
+
+注意：这里需要 **M Plan 订阅 Key**，普通按量计费 API Key 不能查询 M Plan 额度；
+普通 Key 会显示对应的 API 错误。全局站点会按 provider 的 baseURL 选择
+`api.minimax.cn` / `api.minimax.io`。
 
 ## DeepSeek 峰谷提示
 

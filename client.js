@@ -98,6 +98,7 @@ window.__ModuleLoader__.load({
       'platform.opencode': 'OpenCode',
       'platform.moonshot': 'Moonshot',
       'platform.zhipu': '智谱',
+      'platform.minimax': 'MiniMax',
       'platform.openrouter': 'OpenRouter',
       'pricing.peak': '峰时',
       'pricing.offPeak': '谷时',
@@ -192,6 +193,7 @@ window.__ModuleLoader__.load({
       'platform.opencode': 'OpenCode',
       'platform.moonshot': 'Moonshot',
       'platform.zhipu': 'Zhipu',
+      'platform.minimax': 'MiniMax',
       'platform.openrouter': 'OpenRouter',
       'pricing.peak': 'Peak',
       'pricing.offPeak': 'Off-peak',
@@ -735,6 +737,7 @@ window.__ModuleLoader__.load({
       if (id.includes('opencode')) return tr('platform.opencode', 'OpenCode');
       if (id.includes('moonshot') || id.includes('kimi')) return tr('platform.moonshot', 'Moonshot');
       if (id.includes('zhipu') || id.includes('glm')) return tr('platform.zhipu', 'Zhipu');
+      if (id.includes('minimax')) return tr('platform.minimax', 'MiniMax');
       if (id.includes('openrouter')) return tr('platform.openrouter', 'OpenRouter');
       if (id.includes('deepseek')) return tr('platform.deepseek', 'DeepSeek');
       return String(value ?? '');
@@ -802,6 +805,21 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /** The most constrained plan window, whose remaining quota is the useful number. */
+    function primaryUsage(source) {
+      const usage = source?.usage;
+      if (usage === null || typeof usage !== 'object') return undefined;
+      const windows = [usage.monthly, usage.weekly, usage.rolling].filter(
+        (window) => window !== null && typeof window === 'object',
+      );
+      if (windows.length === 0) return undefined;
+      return windows.reduce(
+        (tightest, window) =>
+          Number(window.percent) > Number(tightest.percent) ? window : tightest,
+        windows[0],
+      );
+    }
+
     /** Compact amount for the sidebar label. */
     function labelAmount(source) {
       if (source === undefined) return '';
@@ -809,8 +827,9 @@ window.__ModuleLoader__.load({
       if (source.status === 'error') return tr('page.unavailable', 'Unavailable');
       const wallets = Array.isArray(source.wallets) ? source.wallets : [];
       if (wallets.length > 0) return fmtAmount(wallets[0].amount, wallets[0].currency);
-      if (source.usage?.monthly !== undefined) {
-        return `${Math.round(Math.max(0, 100 - Number(source.usage.monthly.percent)))}%`;
+      const window = primaryUsage(source);
+      if (window !== undefined) {
+        return `${Math.round(Math.max(0, 100 - Number(window.percent)))}%`;
       }
       return tr('page.noBalance', 'No balance');
     }
@@ -1325,8 +1344,9 @@ window.__ModuleLoader__.load({
       if (wallets.length > 0) {
         return fmtAmount(wallets[0].amount, wallets[0].currency);
       }
-      if (source.usage?.monthly !== undefined) {
-        return `${Math.round(Math.max(0, 100 - Number(source.usage.monthly.percent)))}% ${tr('page.leftShort', 'left')}`;
+      const window = primaryUsage(source);
+      if (window !== undefined) {
+        return `${Math.round(Math.max(0, 100 - Number(window.percent)))}% ${tr('page.leftShort', 'left')}`;
       }
       return tr('page.noBalance', 'No balance');
     }
