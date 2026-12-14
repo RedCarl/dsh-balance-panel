@@ -93,6 +93,7 @@ window.__ModuleLoader__.load({
       'tokens.provider.opencodeGo': 'OpenCode Go',
       'tokens.provider.opencode': 'OpenCode',
       'tokens.provider.unknown': '未知来源',
+      'tokens.provider.minimax': 'MiniMax',
       'platform.account': '账号',
       'platform.deepseek': 'DeepSeek',
       'platform.opencode': 'OpenCode',
@@ -188,6 +189,7 @@ window.__ModuleLoader__.load({
       'tokens.provider.opencodeGo': 'OpenCode Go',
       'tokens.provider.opencode': 'OpenCode',
       'tokens.provider.unknown': 'Unknown',
+      'tokens.provider.minimax': 'MiniMax',
       'platform.account': 'Account',
       'platform.deepseek': 'DeepSeek',
       'platform.opencode': 'OpenCode',
@@ -748,6 +750,8 @@ window.__ModuleLoader__.load({
       if (typeof source === 'string') return platformFor(source);
       if (source === null || source === undefined) return '';
       if (source.kind === 'account') return tr('platform.account', 'Account');
+      const baseURL = typeof source.baseURL === 'string' ? source.baseURL.toLowerCase() : '';
+      if (baseURL.includes('minimax')) return tr('platform.minimax', 'MiniMax');
       const byProvider = platformFor(source.provider);
       if (byProvider !== source.provider) return byProvider;
       const byId = platformFor(source.id);
@@ -1539,6 +1543,9 @@ window.__ModuleLoader__.load({
       if (id === 'opencode-go') return tr('tokens.provider.opencodeGo', 'OpenCode Go');
       if (id === 'opencode') return tr('tokens.provider.opencode', 'OpenCode');
       if (id === 'unknown' || id === '') return tr('tokens.provider.unknown', 'Unknown');
+      if (id.includes('minimax') || id.includes('mplan')) {
+        return tr('tokens.provider.minimax', 'MiniMax');
+      }
       return typeof provider?.label === 'string' && provider.label !== '' ? provider.label : id;
     }
 
@@ -1546,6 +1553,7 @@ window.__ModuleLoader__.load({
     function tokenProviderColor(id, index) {
       if (id === 'opencode-go' || id === 'opencode') return '#2dd4bf';
       if (id === 'deepseek-official' || id === 'deepseek') return '#60a5fa';
+      if (id.includes('minimax') || id.includes('mplan')) return '#a855f7';
       return TOKEN_COLORS[index % TOKEN_COLORS.length];
     }
 

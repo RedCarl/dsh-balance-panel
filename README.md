@@ -41,6 +41,8 @@ https://api.minimax.cn/backend/account/token_plan/remains_percent
 - 侧栏主数字显示当前最紧的窗口剩余额度（例如周额度剩余 81%）；
 - Scale 档位只有周额度，5 小时窗口会自动省略。
 
+自定义 provider 只要 `baseURL` 指向 `api.minimax.cn` 或 `api.minimax.io` 也会自动识别。
+
 注意：这里需要 **M Plan 订阅 Key**，普通按量计费 API Key 不能查询 M Plan 额度；
 普通 Key 会显示对应的 API 错误。全局站点会按 provider 的 baseURL 选择
 `api.minimax.cn` / `api.minimax.io`。
